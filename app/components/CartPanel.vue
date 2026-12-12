@@ -14,14 +14,17 @@ const namaPelanggan = ref('')
 const loading = ref(false)
 const errorMsg = ref('')
 
+const formatRp = (n: number) =>
+  new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n)
+
 const kirimPesanan = async () => {
   errorMsg.value = ''
   if (!namaPelanggan.value.trim()) {
-    errorMsg.value = 'Masukkan nama pemesan terlebih dahulu'
+    errorMsg.value = 'Nama pemesan perlu diisi.'
     return
   }
   if (items.value.length === 0) {
-    errorMsg.value = 'Keranjang masih kosong'
+    errorMsg.value = 'Keranjang masih kosong.'
     return
   }
 
@@ -29,7 +32,8 @@ const kirimPesanan = async () => {
   try {
     const res = await restoService.buatPesanan({
       meja_id: props.mejaId,
-      nama_pelanggan: namaPelanggan.value,
+      tipe_pesanan: 'dine_in',
+      nama_pelanggan: namaPelanggan.value.trim(),
       items: items.value.map((i) => ({
         menu_id: i.menu.id,
         jumlah: i.jumlah,
@@ -37,9 +41,10 @@ const kirimPesanan = async () => {
     })
     const kode = res.data.kode_pesanan
     kosongkanKeranjang()
+    namaPelanggan.value = ''
     router.push(`/track/${kode}`)
   } catch (e: any) {
-    errorMsg.value = e?.data?.pesan || 'Gagal mengirim pesanan'
+    errorMsg.value = e?.data?.pesan || 'Gagal mengirim pesanan. Coba lagi.'
   } finally {
     loading.value = false
   }
@@ -47,96 +52,113 @@ const kirimPesanan = async () => {
 </script>
 
 <template>
-  <aside class="bg-white border border-slate-200 rounded-xl p-5 h-fit sticky top-20 shadow-sm space-y-4">
-    <h2 class="font-bold text-lg border-b border-slate-100 pb-3">
-      Pesanan Meja {{ nomorMeja }}
-    </h2>
+  <aside id="keranjang" class="scroll-mt-24 rounded-md border border-line bg-surface p-5 sm:p-6 lg:sticky lg:top-24">
+    <div class="mb-5 flex items-start justify-between gap-4 border-b border-line pb-5">
+      <div>
+        <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Pesanan Anda</p>
+        <h2 class="mt-1.5 font-display text-[24px] font-semibold leading-none tracking-tight text-ink">Meja {{ nomorMeja }}</h2>
+      </div>
+      <span
+        v-if="items.length > 0"
+        class="inline-flex h-8 min-w-[32px] items-center justify-center rounded-sm border border-line bg-bg px-2 text-[12px] font-semibold tabular-nums text-ink"
+      >
+        {{ items.length }}
+      </span>
+    </div>
 
-    <div>
-      <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pemesan</label>
+    <div class="mb-5">
+      <label for="nama-pemesan" class="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Nama pemesan</label>
       <input
+        id="nama-pemesan"
         v-model="namaPelanggan"
         type="text"
-        placeholder="Contoh: Alif"
-        class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
+        placeholder="Masukkan nama Anda"
+        class="w-full rounded-sm border border-line bg-bg px-4 py-3 text-[14px] text-ink transition placeholder:text-subtle focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/8"
       />
     </div>
 
-    <div v-if="items.length === 0" class="text-center py-8 text-sm text-slate-400">
-      Belum ada menu dipilih
-    </div>
-
-    <div v-else class="space-y-3 max-h-64 overflow-y-auto pr-1">
-      <div
-        v-for="item in items"
-        :key="item.menu.id"
-        class="flex items-center justify-between text-sm border-b border-slate-100 pb-2"
-      >
-        <div>
-          <p class="font-medium text-slate-800">{{ item.menu.nama }}</p>
-          <p class="text-xs text-slate-500">
-            Rp{{ (item.menu.harga * item.jumlah).toLocaleString('id-ID') }}
-          </p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            @click="kurangItem(item.menu.id)"
-            class="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 font-bold"
-          >
-            -
-          </button>
-          <span class="w-5 text-center font-semibold">{{ item.jumlah }}</span>
-          <button
-            @click="tambahItem(item.menu)"
-            class="w-6 h-6 rounded bg-blue-100 text-blue-700 hover:bg-blue-200 font-bold"
-          >
-            +
-          </button>
-        </div>
+    <div v-if="items.length === 0" class="mb-5 rounded-sm border border-dashed border-line-strong bg-bg/60 px-4 py-10 text-center">
+      <div class="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-sm border border-line bg-surface text-subtle">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" class="stroke-current" stroke-width="1.6">
+          <path d="M6 8h14l-1.2 9.2a1 1 0 0 1-1 .8H9.2a1 1 0 0 1-1-.8L6.8 4.8A1 1 0 0 0 5.8 4H3" stroke-linecap="round" />
+          <circle cx="9.5" cy="19" r="1" />
+          <circle cx="16.5" cy="19" r="1" />
+        </svg>
       </div>
+      <p class="text-[13.5px] font-medium text-ink">Keranjang masih kosong</p>
+      <p class="mt-1 text-[12px] text-muted">Pilih menu untuk mulai memesan.</p>
     </div>
 
-    <!-- Saran Upsell AI -->
-    <div
-      v-if="upsell?.menu_tambahan && items.length > 0"
-      class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs space-y-1.5"
-    >
-      <p class="font-semibold text-amber-800">{{ upsell.pesan_penawaran }}</p>
-      <div class="flex items-center justify-between gap-2 pt-1">
-        <span class="font-medium text-slate-700">
-          {{ upsell.menu_tambahan.nama_menu }} (Rp{{ upsell.menu_tambahan.harga.toLocaleString('id-ID') }})
+    <div v-else class="mb-5">
+      <ul class="divide-y divide-line">
+        <li v-for="item in items" :key="item.menu.id" class="flex items-start justify-between gap-3 py-4">
+          <div class="min-w-0">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.1em] text-warm">{{ item.menu.kategori || 'Menu' }}</p>
+            <p class="mt-0.5 text-[13.5px] font-semibold leading-snug text-ink">{{ item.menu.nama }}</p>
+            <p class="mt-1 text-[11.5px] text-muted">{{ formatRp(item.menu.harga) }} / porsi</p>
+            <p class="mt-1.5 text-[13px] font-semibold text-ink">{{ formatRp(item.menu.harga * item.jumlah) }}</p>
+          </div>
+          <div class="flex shrink-0 items-center gap-1 rounded-sm border border-line bg-bg p-1">
+            <button
+              class="flex h-7 w-7 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface hover:text-ink"
+              aria-label="Kurangi jumlah"
+              @click="kurangItem(item.menu.id)"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" class="stroke-current" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14" /></svg>
+            </button>
+            <span class="w-5 text-center text-[12.5px] font-semibold tabular-nums text-ink">{{ item.jumlah }}</span>
+            <button
+              class="flex h-7 w-7 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface"
+              aria-label="Tambah jumlah"
+              @click="tambahItem(item.menu)"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" class="stroke-current" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <div v-if="upsell?.menu_tambahan && items.length > 0" class="mb-5 rounded-sm border border-warm/20 bg-warm-soft p-4">
+      <div class="mb-2 flex items-center gap-2">
+        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-warm/15 text-warm">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" class="stroke-current" stroke-width="1.8">
+            <path d="m12 3 2.5 5 5.5.8-4 3.9.9 5.6-4.9-2.6L7.1 18.3 8 12.7 4 8.8 9.5 8 12 3Z" />
+          </svg>
         </span>
+        <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">Saran pelengkap</p>
+      </div>
+      <p class="mb-3 text-[12.5px] leading-relaxed text-ink-soft">{{ upsell.pesan_penawaran }}</p>
+      <div class="flex items-center justify-between gap-3 border-t border-warm/15 pt-3">
+        <div class="min-w-0">
+          <p class="text-[12.5px] font-semibold text-ink">{{ upsell.menu_tambahan.nama_menu }}</p>
+          <p class="mt-0.5 text-[11.5px] text-muted">{{ formatRp(upsell.menu_tambahan.harga) }}</p>
+        </div>
         <button
-          @click="
-            tambahItem({
-              id: upsell.menu_tambahan.menu_id,
-              nama: upsell.menu_tambahan.nama_menu,
-              harga: upsell.menu_tambahan.harga,
-              kategori: 'Pelengkap',
-              deskripsi: upsell.menu_tambahan.alasan_rekomendasi,
-              tersedia: true,
-            })
-          "
-          class="px-2.5 py-1 bg-amber-600 text-white rounded font-semibold hover:bg-amber-700 shrink-0"
+          class="shrink-0 rounded-sm border border-warm/30 bg-surface px-3 py-2 text-[11.5px] font-semibold text-warm transition-colors hover:bg-bg"
+          @click="tambahItem({ id: upsell.menu_tambahan!.menu_id, nama: upsell.menu_tambahan!.nama_menu, harga: upsell.menu_tambahan!.harga, kategori: 'Pelengkap', deskripsi: upsell.menu_tambahan!.alasan_rekomendasi, tersedia: true })"
         >
           + Tambah
         </button>
       </div>
     </div>
 
-    <div class="pt-3 border-t border-slate-200 flex justify-between font-bold text-base">
-      <span>Total Bayar</span>
-      <span class="text-blue-600">Rp{{ totalHarga.toLocaleString('id-ID') }}</span>
+    <div class="space-y-4 border-t border-line pt-5">
+      <div class="flex items-baseline justify-between">
+        <span class="text-[12px] uppercase tracking-[0.12em] text-muted">Total</span>
+        <span class="font-display text-[26px] font-semibold tracking-tight text-ink">{{ formatRp(totalHarga) }}</span>
+      </div>
+
+      <p v-if="errorMsg" class="rounded-sm border border-danger/20 bg-danger-soft px-3.5 py-3 text-[12.5px] text-danger">{{ errorMsg }}</p>
+
+      <button
+        :disabled="loading || items.length === 0"
+        class="w-full rounded-sm bg-primary py-3.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-subtle"
+        @click="kirimPesanan"
+      >
+        {{ loading ? 'Memproses pesanan' : 'Kirim ke dapur' }}
+      </button>
+      <p class="text-center text-[11px] leading-relaxed text-muted">Pesanan akan langsung diteruskan ke dapur.</p>
     </div>
-
-    <p v-if="errorMsg" class="text-xs text-red-600 font-medium">{{ errorMsg }}</p>
-
-    <button
-      @click="kirimPesanan"
-      :disabled="loading || items.length === 0"
-      class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-semibold rounded-lg transition"
-    >
-      {{ loading ? 'Memproses...' : 'Pesan Sekarang' }}
-    </button>
   </aside>
 </template>

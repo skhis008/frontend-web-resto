@@ -16,6 +16,7 @@ export const useApi = () => {
       onResponseError({ response }) {
         if (response.status === 401 && import.meta.client) {
           localStorage.removeItem('resto_token')
+          localStorage.removeItem('resto_user')
         }
       },
     })
