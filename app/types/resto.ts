@@ -50,6 +50,11 @@ export interface ResponAi {
 }
 
 export interface UpesellResponse {
-    penawaran: string
-    menu_tambahan: RekomendasiMenu | null
+  pesan_penawaran: string
+  menu_tambahan: {
+    menu_id: number
+    nama_menu: string
+    harga: number
+    alasan_rekomendasi: string
+  } | null
 }
